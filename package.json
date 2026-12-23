@@ -1,0 +1,10 @@
+{
+  "name": "servers-info-dash-tests",
+  "private": true,
+  "scripts": {
+    "test:frontend": "node --test --test-concurrency=1 --test-timeout=30000 tests/frontend_*.js"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}
