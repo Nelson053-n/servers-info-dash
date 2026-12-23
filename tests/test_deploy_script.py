@@ -65,6 +65,16 @@ exit 0
 
 _CURL = """#!/bin/bash
 echo "curl: $*" >> "$CALL_LOG"
+if [[ "$*" == *"api.github.com/"* ]]; then
+    [[ "$*" == *"head_sha=$REMOTE_SHA&"* ]] || exit 1
+    case "$CI_CASE" in
+      offline) exit 28 ;;
+      missing) echo '{"workflow_runs":[]}'; exit 0 ;;
+      invalid) echo 'invalid'; exit 0 ;;
+    esac
+    printf '{"workflow_runs":[{"head_branch":"main","event":"push","head_sha":"%s","status":"%s","conclusion":"%s"}]}' "${CI_SHA:-$REMOTE_SHA}" "${CI_STATUS:-completed}" "${CI_RESULT:-success}"
+    exit 0
+fi
 exit "${HEALTH_FAIL:-0}"
 """
 
@@ -103,6 +113,8 @@ def deploy(tmp_path):
             "HEALTH_TIMEOUT": "2",
             "CALL_LOG": str(call_log),
             "STATE_DIR": str(state_dir),
+            "STATE_FILE": str(state_dir / "unreachable"),
+            "DASH_CI_TOKEN": "",
             "LOCK_FILE": str(tmp_path / "deploy.lock"),
             "LOCAL_SHA": "1111111111111111111111111111111111111111",
             "REMOTE_SHA": "2222222222222222222222222222222222222222",
@@ -286,3 +298,17 @@ def test_reachable_origin_resets_the_miss_counter(deploy, tmp_path):
     deploy(STATE_FILE=str(state))
 
     assert not state.exists(), "miss counter survived a successful check"
+
+
+@pytest.mark.parametrize("options", [
+    {"CI_CASE": "offline"}, {"CI_CASE": "missing"}, {"CI_CASE": "invalid"},
+    {"CI_STATUS": "queued"}, {"CI_STATUS": "in_progress"},
+    {"CI_RESULT": "failure"}, {"CI_RESULT": "cancelled"}, {"CI_SHA": "a" * 40},
+])
+def test_only_green_matching_ci_can_update(deploy, options):
+    proc, calls = deploy(**options)
+    assert proc.returncode == 0, proc.stderr
+    assert "keeping current version" in proc.stdout
+    assert "git reset" not in calls
+    assert "pip install" not in calls
+    assert "systemctl: restart" not in calls
