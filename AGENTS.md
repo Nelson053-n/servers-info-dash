@@ -17,7 +17,7 @@ pip install pytest httpx
 pytest -q
 
 # Frontend load check (catches runtime errors that break the whole page)
-npm i --no-save jsdom@24 && node tests/frontend_smoke.js
+npm ci && npm run test:frontend
 
 # Syntax check
 python -m py_compile app/main.py
@@ -48,7 +48,7 @@ python -c "import yaml; from pathlib import Path; d=yaml.safe_load(Path('config/
 
 ## CI/CD and production
 
-- GitHub Actions (`.github/workflows/deploy.yml`): on push to `main` — syntax check, config validation, pytest only. It does **not** deploy.
+- GitHub Actions (`.github/workflows/deploy.yml`): on main pushes and PRs — Python and frontend checks. It does **not** deploy.
 - Legacy CT120 on Giga (`/opt/servers-info-dash`) pulls `origin/main` every 5 min via `dash-autodeploy.timer` — a push to `main` deploys there.
 - The public Info runs on RU2 as a Docker image built from `deploy/ru2/Dockerfile` with `recovery_app.py` as entrypoint (wraps `app.main`). Project summaries come from collectors on RU3 (`deploy/collectors/*.py`) and are copied to RU2 by a timer on LV3. Full map: `deploy/README.md`. Backups: `deploy/backups/README.md`.
 
