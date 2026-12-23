@@ -183,6 +183,42 @@ if [ "$local_sha" = "$remote_sha" ]; then
     exit 0
 fi
 
+# Only trust the latest main push run for this exact revision. For private
+# repositories supply DASH_CI_TOKEN with Actions read access in the service.
+ci_status() {
+    local url="https://api.github.com/repos/Nelson053-n/servers-info-dash/actions/workflows/deploy.yml/runs?branch=main&event=push&head_sha=$remote_sha&per_page=1"
+    local response
+    response=$(curl -q -fsS --connect-timeout 5 --max-time 15 --header @- "$url" <<HEADERS
+Accept: application/vnd.github+json
+${DASH_CI_TOKEN:+Authorization: Bearer $DASH_CI_TOKEN}
+HEADERS
+    ) || return 1
+    python3 -I -c '
+import json, sys
+runs = json.load(sys.stdin)["workflow_runs"]
+if not runs:
+    print("missing")
+else:
+    run = runs[0]
+    if (run["head_sha"], run["head_branch"], run["event"]) != (sys.argv[1], "main", "push"):
+        print("mismatch")
+    elif run["status"] != "completed":
+        print("pending")
+    else:
+        print("success" if run["conclusion"] == "success" else "failed")
+' "$remote_sha" <<<"$response"
+}
+
+ci=$(ci_status) || ci=unavailable
+if [ "$ci" != success ]; then
+    log "CI $ci for ${remote_sha:0:8}, keeping current version"
+    if [ "$ci" = failed ] && [ "$(cat "${STATE_FILE}.ci-failed" 2>/dev/null || true)" != "$remote_sha" ]; then
+        notify "CI не прошёл для <code>${remote_sha:0:8}</code>. Обновление отложено."
+        echo "$remote_sha" > "${STATE_FILE}.ci-failed"
+    fi
+    exit 0
+fi
+
 log "deploying ${local_sha:0:8} -> ${remote_sha:0:8}"
 
 if ! runuser -u "$APP_USER" -- git fetch origin main 2>&1; then

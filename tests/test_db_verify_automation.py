@@ -84,3 +84,9 @@ def test_every_source_has_a_route(verify_module):
     for source in verify_module.SOURCES:
         assert source in verify_module.CONFIG
         assert verify_module.CONFIG[source]['mode'] in ('remote', 'local', 'local-images')
+
+
+def test_import_from_unrelated_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    module = load('portable_verify', ROOT / 'deploy/backups/verify-db-imports.py')
+    assert Path(module.pull.__file__).resolve() == ROOT / 'deploy/backups/pull-audit-from-giga.py'

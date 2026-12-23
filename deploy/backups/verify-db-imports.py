@@ -32,7 +32,7 @@ import tarfile
 import tempfile
 import time
 
-REPO = Path('/home/nel/info/deploy/backups')
+REPO = Path(__file__).resolve().parent
 STATE = Path('/home/nel/.local/state/info-db-verify')
 RU3 = '/home/nel/recovery-20261104/ru3-access/config'
 SSH_OPTIONS = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',
